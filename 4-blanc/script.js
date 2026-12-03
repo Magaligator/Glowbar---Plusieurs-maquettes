@@ -56,6 +56,16 @@
   }
   onScroll(headerState); headerState();
 
+  /* ---------- bouton « retour en haut » ---------- */
+  var topBtn = $('.to-top');
+  if (topBtn) {
+    onScroll(function(){ topBtn.classList.toggle('show', (window.scrollY || window.pageYOffset) > 700); });
+    topBtn.addEventListener('click', function(){
+      if (lenis) lenis.scrollTo(0, { duration: 1.4, easing: function(t){ return 1 - Math.pow(1 - t, 4); } });
+      else window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+    });
+  }
+
   /* ---------- mobile nav ---------- */
   var toggle = $('.nav-toggle'), panel = $('.mobile-panel');
   if (toggle && panel) {
@@ -163,6 +173,46 @@
       btn.addEventListener('pointerleave', function(){ btn.style.transform = ''; });
     });
   }
+
+
+  /* ---------- la balle : voyage d'une section à l'autre (ordinateur uniquement) ---------- */
+  (function(){
+    var ball = $('.pearl'), spots = $$('[data-pearl]');
+    if (!ball || !spots.length || reduced || !window.matchMedia('(min-width: 901px)').matches) return;
+    var cur = null, tgt = null, sz = 80, tsz = 80, mx = 0, my = 0, raf = 0, fine = finePointer;
+    function ease(t){ return t * t * t * (t * (t * 6 - 15) + 10); }
+    function targets(){
+      var vh = window.innerHeight, mid = vh * 0.5;
+      var pts = spots.map(function(el){ var r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, s: parseFloat(el.dataset.size) || 70 }; });
+      var a, b, t = 0;
+      if (mid <= pts[0].y) { a = b = pts[0]; }
+      else if (mid >= pts[pts.length - 1].y) { a = b = pts[pts.length - 1]; }
+      else {
+        for (var i = 0; i < pts.length - 1; i++) if (mid >= pts[i].y && mid < pts[i + 1].y) { a = pts[i]; b = pts[i + 1]; t = (mid - a.y) / (b.y - a.y); break; }
+      }
+      var e = ease(clamp(t, 0, 1));
+      var x = a.x + (b.x - a.x) * e, y = (a === b) ? a.y : mid;
+      var s = (a.s + (b.s - a.s) * e) * (1 - 0.42 * Math.sin(Math.PI * e)); // plus petite en plein vol
+      return { x: x, y: y, s: s };
+    }
+    function frame(){
+      var t = targets();
+      if (!cur) cur = { x: t.x, y: t.y };
+      cur.x += (t.x + mx - cur.x) * 0.12; cur.y += (t.y + my - cur.y) * 0.12; sz += (t.s - sz) * 0.12;
+      ball.style.transform = 'translate3d(' + cur.x.toFixed(1) + 'px,' + cur.y.toFixed(1) + 'px,0) scale(' + (sz / 80).toFixed(3) + ')';
+      ball.classList.add('on');
+      raf = 0;
+      if (Math.abs(t.x + mx - cur.x) + Math.abs(t.y + my - cur.y) + Math.abs(t.s - sz) > 0.4) raf = requestAnimationFrame(frame);
+    }
+    function kick(){ if (!raf) raf = requestAnimationFrame(frame); }
+    onScroll(kick); window.addEventListener('resize', kick);
+    if (fine) window.addEventListener('pointermove', function(e){
+      var dx = e.clientX - cur_x(), dy = e.clientY - cur_y(), d = Math.hypot(dx, dy) || 1, f = clamp(1 - d / 520, 0, 1) * 22;
+      mx = dx / d * f; my = dy / d * f; kick();
+    }, { passive: true });
+    function cur_x(){ return cur ? cur.x : 0; } function cur_y(){ return cur ? cur.y : 0; }
+    kick();
+  })();
 
   /* ---------- ritual slider ---------- */
   var root = $('.ritual');
